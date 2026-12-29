@@ -691,7 +691,7 @@ foundSupabase
     // BUSINESS AND PRODUCT INFORMATION
     // Replace the sample product names and prices when the business confirms them.
 
-    const businesses = [
+     const businesses = [
       {
         id: "wear-sundus",
         name: "WEAR.SUNDUS",
@@ -813,55 +813,100 @@ foundSupabase
       renderBusinesses();
     }
 
-    function openShop(businessId) {
-      currentBusiness = businesses.find(item => item.id === businessId);
+    
+    
+async function openShop(businessId) {
+  currentBusiness = businesses.find(item => item.id === businessId);
 
-      if (!currentBusiness) return;
+  if (!currentBusiness) return;
 
-      document.getElementById("hero").classList.add("hidden");
-      document.getElementById("discover").classList.add("hidden");
-      document.getElementById("shop-view").style.display = "block";
+  document.getElementById("hero").classList.add("hidden");
+  document.getElementById("discover").classList.add("hidden");
+  document.getElementById("shop-view").style.display = "block";
 
-      const productsHTML = currentBusiness.products.map(product => `
-        <article class="product-card">
-          <img src="${product.image}" alt="${product.name}">
-          <div class="product-details">
-            <h3>${product.name}</h3>
-            <p class="product-price">
-              ${product.price === null ? "Price to be confirmed" : formatPrice(product.price)}
-            </p>
-            <button class="add-button" onclick="addToBasket('${product.id}')">
-              ADD TO BASKET
-            </button>
-          </div>
-        </article>
-      `).join("");
+  document.getElementById("shop-content").innerHTML =
+    "<p>Loading collection...</p>";
 
-      document.getElementById("shop-content").innerHTML = `
-        <div class="shop-banner">
-          <div class="eyebrow">${currentBusiness.category} · ${currentBusiness.location}</div>
-          <h2>${currentBusiness.name}</h2>
-          <p>${currentBusiness.description}</p>
-          <p style="margin-top:12px;">
-            <a href="${currentBusiness.instagram}" target="_blank"
-              rel="noopener noreferrer" style="color:#493629;font-size:11px;">
-              Visit Instagram ↗
-            </a>
-          </p>
-        </div>
+  // Find the business in Supabase
+  const { data: dbBusiness, error: businessError } =
+    await foundSupabase
+      .from("businesses")
+      .select("id")
+      .eq("name", currentBusiness.name)
+      .single();
 
-        <div class="section-heading">
-          <div>
-            <h2>Shop the collection</h2>
-            <p>Explore products from ${currentBusiness.name}.</p>
-          </div>
-        </div>
+  if (businessError || !dbBusiness) {
+    console.error("Business loading error:", businessError);
+    document.getElementById("shop-content").innerHTML =
+      "<p>Sorry, this shop could not be loaded.</p>";
+    return;
+  }
+  currentBusiness.databaseId = dbBusiness.id;
 
-        <div class="product-grid">${productsHTML}</div>
-      `;
+  // Load available products for this business
+  const { data: dbProducts, error: productsError } =
+    await foundSupabase
+      .from("products")
+      .select("id, name, description, price, image_url")
+      .eq("business_id", dbBusiness.id)
+      .eq("is_available", true);
 
-      window.scrollTo(0, 0);
-    }
+  if (productsError) {
+    console.error("Product loading error:", productsError);
+    document.getElementById("shop-content").innerHTML =
+      "<p>Sorry, the products could not be loaded.</p>";
+    return;
+  }
+
+  currentBusiness.products = dbProducts.map(product => ({
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    price: Number(product.price),
+    image: new URL(product.image_url, document.baseURI).href
+  }));
+
+  const productsHTML = currentBusiness.products.map(product => `
+    <article class="product-card">
+      <img src="${product.image}" alt="${product.name}">
+      <div class="product-details">
+        <h3>${product.name}</h3>
+        <p class="product-price">
+          ${formatPrice(product.price)}
+        </p>
+        <button class="add-button" onclick="addToBasket('${product.id}')">
+          ADD TO BASKET
+        </button>
+      </div>
+    </article>
+  `).join("");
+
+  document.getElementById("shop-content").innerHTML = `
+    <div class="shop-banner">
+      <div class="eyebrow">${currentBusiness.category} · ${currentBusiness.location}</div>
+      <h2>${currentBusiness.name}</h2>
+      <p>${currentBusiness.description}</p>
+      <p style="margin-top:12px;">
+        <a href="${currentBusiness.instagram}" target="_blank"
+          rel="noopener noreferrer" style="color:#493629;font-size:11px;">
+          Visit Instagram ↗
+        </a>
+      </p>
+    </div>
+
+    <div class="section-heading">
+      <div>
+        <h2>Shop the collection</h2>
+        <p>Explore products from ${currentBusiness.name}.</p>
+      </div>
+    </div>
+
+    <div class="product-grid">${productsHTML}</div>
+  `;
+
+  window.scrollTo(0, 0);
+}
+
 
     function goHome() {
       document.getElementById("hero").classList.remove("hidden");
@@ -977,7 +1022,7 @@ foundSupabase
       }
     }
 
-    document.getElementById("checkout-form").addEventListener("submit", function(event) {
+    document.getElementById("checkout-form").addEventListener("submit", async function(event) {
       event.preventDefault();
 
       if (basket.length === 0) {
@@ -985,24 +1030,53 @@ foundSupabase
         return;
       }
 
-      const customerName = document.getElementById("customer-name").value;
-      const customerPhone = document.getElementById("customer-phone").value;
-      const customerAddress = document.getElementById("customer-address").value;
+      const customerName = document.getElementById("customer-name").value.trim();
+const customerPhone = document.getElementById("customer-phone").value.trim();
+const customerAddress = document.getElementById("customer-address").value.trim();
 
-      const orderLines = basket.map(item =>
-        item.product.name + " × " + item.quantity
-      ).join("\n");
+const confirmation = document.getElementById("order-confirmation");
 
-      const confirmation = document.getElementById("order-confirmation");
+if (!customerName || !customerPhone || !customerAddress) {
+  confirmation.textContent = "Please complete all your delivery details.";
+  confirmation.classList.remove("hidden");
+  return;
+}
 
-      confirmation.textContent =
-        "Your demo order has been prepared, " + customerName +
-        ". Items: " + orderLines +
-        ". Phone: " + customerPhone +
-        ". Delivery details: " + customerAddress +
-        ". This order has not been sent to the business yet.";
+if (!currentBusiness || !currentBusiness.databaseId) {
+  confirmation.textContent = "Sorry, we couldn't identify this shop. Please try again.";
+  confirmation.classList.remove("hidden");
+  return;
+}
 
-      confirmation.classList.remove("hidden");
+confirmation.textContent = "Submitting your order...";
+confirmation.classList.remove("hidden");
+
+const { data, error } = await foundSupabase.functions.invoke("create-order", {
+  body: {
+    customer_name: customerName,
+    customer_phone: customerPhone,
+    delivery_address: customerAddress,
+    business_id: currentBusiness.databaseId,
+    items: basket.map(item => ({
+      product_id: item.product.id,
+      quantity: item.quantity
+    }))
+  }
+});
+
+if (error) {
+  console.error("FOUND order error:", error);
+  confirmation.textContent = "We couldn't submit your order. Please try again.";
+  return;
+}
+
+confirmation.textContent =
+  "Order #" + data.order_number +
+  " successfully submitted! Your subtotal is KSh " +
+  Number(data.subtotal).toLocaleString("en-KE");
+
+basket = [];
+updateBasket();
     });
 
     renderBusinesses();
