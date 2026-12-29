@@ -264,6 +264,14 @@ if (orderIds.length > 0) {
       "Subtotal: KES " + Number(order.subtotal).toLocaleString();
 
     card.append(heading, details, status, total);
+    const deliveryInfo = document.createElement("p");
+deliveryInfo.textContent =
+  "Delivery address: " + (order.delivery_address || "Not provided") +
+  " | Delivery fee: KES " +
+  Number(order.delivery_fee || 0).toLocaleString() +
+  " | Method: " + (order.delivery_method || "Not selected");
+
+card.appendChild(deliveryInfo);
     const productsHeading = document.createElement("p");
 productsHeading.textContent = "Items ordered:";
 card.appendChild(productsHeading);
