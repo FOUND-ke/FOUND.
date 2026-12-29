@@ -200,6 +200,7 @@ async function loadOrders(businessId) {
     .select("id, order_number, customer_name, customer_phone, delivery_address, status, subtotal, delivery_fee, delivery_method, delivery_status, created_at, order_items(product_name, quantity, unit_price)")
     .eq("business_id", businessId)
     .order("created_at", { ascending: false });
+    console.log("FOUND order items:, orders");
 
   if (error) {
     console.error("FOUND orders error:", error);
