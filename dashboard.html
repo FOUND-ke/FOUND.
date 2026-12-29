@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FOUND | Business Dashboard</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --yellow: #FFE58F;
+      --yellow-dark: #F5D36C;
+      --cream: #FFFAEF;
+      --brown: #493629;
+      --muted: #82766A;
+      --white: #FFFFFF;
+      --border: #EEE5D5;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Sora', sans-serif;
+      background: var(--cream);
+      color: var(--brown);
+    }
+
+    header {
+      background: var(--yellow);
+      padding: 22px 7%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: 2px;
+    }
+
+    .tagline {
+      font-size: 11px;
+      margin-top: 4px;
+    }
+
+    .logout {
+      background: var(--brown);
+      color: white;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 45px auto;
+      padding: 0 22px;
+    }
+
+    .welcome {
+      margin-bottom: 30px;
+    }
+
+    .welcome h1 {
+      font-size: 30px;
+      margin-bottom: 8px;
+    }
+
+    .welcome p {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-bottom: 35px;
+    }
+
+    .stat-card {
+      background: white;
+      border: 1px solid var(--border);
+      padding: 23px;
+      border-radius: 15px;
+    }
+
+    .stat-card p {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stat-card h2 {
+      font-size: 27px;
+      margin: 10px 0 0;
+    }
+
+    .orders-section {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 25px;
+    }
+
+    .orders-section h2 {
+      font-size: 20px;
+      margin-top: 0;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 45px 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 650px) {
+      .stats {
+        grid-template-columns: 1fr;
+      }
+
+      header {
+        padding: 18px 20px;
+      }
+
+      .welcome h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div>
+      <div class="logo">FOUND.</div>
+      <div class="tagline">BUSINESS DASHBOARD</div>
+    </div>
+
+    <button class="logout" id="logoutBtn">Log out</button>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <h1>Welcome to your dashboard 👋</h1>
+      <p>Manage your shop and keep track of your customer orders.</p>
+    </section>
+
+    <section class="stats">
+      <div class="stat-card">
+        <p>New orders</p>
+        <h2 id="newOrders">0</h2>
+      </div>
+
+      <div class="stat-card">
+        <p>Orders in progress</p>
+        <h2 id="activeOrders">0</h2>
+      </div>
+
+      <div class="stat-card">
+        <p>Completed orders</p>
+        <h2 id="completedOrders">0</h2>
+      </div>
+    </section>
+
+    <section class="orders-section">
+      <h2>Your orders</h2>
+      <div class="empty" id="ordersList">
+        Your orders will appear here.
+      </div>
+    </section>
+  </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const FOUND_SUPABASE_URL = "https://uviiadaeotjbkvrdhsqf.supabase.co";
+const FOUND_SUPABASE_KEY = "sb_publishable_8kCGj2xy39WIBaQkpkWnqg_CPaD8nvH";
+
+const foundSupabase = window.supabase.createClient(
+  FOUND_SUPABASE_URL,
+  FOUND_SUPABASE_KEY
+);
+async function checkBusinessAccess() {
+  const { data: { user }, error } =
+    await foundSupabase.auth.getUser();
+
+  if (error || !user) {
+    document.querySelector(".welcome h1").textContent =
+      "Please sign in to access your dashboard.";
+    return;
+  }
+
+  const { data: membership, error: membershipError } =
+    await foundSupabase
+      .from("business_members")
+      .select("business_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+  if (membershipError || !membership) {
+    document.querySelector(".welcome h1").textContent =
+      "You don't have access to this business dashboard.";
+    return;
+  }
+
+  const { data: business } = await foundSupabase
+    .from("businesses")
+    .select("name")
+    .eq("id", membership.business_id)
+    .single();
+
+  if (business) {
+    document.querySelector(".welcome h1").textContent =
+      "Welcome, " + business.name + "!";
+  }
+}
+
+checkBusinessAccess();
+const logoutBtn = document.getElementById("logoutBtn");
+
+logoutBtn.addEventListener("click", async () => {
+  const { error } = await foundSupabase.auth.signOut();
+
+  if (error) {
+    alert("Could not log out. Please try again.");
+    return;
+  }
+
+  window.location.href = "index.html";
+});
+</script>
+</body>
+</html>
