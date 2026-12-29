@@ -669,8 +669,25 @@
       <div id="order-confirmation" class="notice hidden"></div>
     </div>
   </div>
-
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    const FOUND_SUPABASE_URL = "https://uviiadaeotjbkvrdhsqf.supabase.co";
+const FOUND_SUPABASE_KEY = "sb_publishable_8kCGj2xy39WIBaQkpkWnqg_CPaD8nvH";
+
+const foundSupabase = window.supabase.createClient(
+  FOUND_SUPABASE_URL,
+  FOUND_SUPABASE_KEY
+);
+foundSupabase
+  .from("businesses")
+  .select("id, name, category, location")
+  .then(({ data, error }) => {
+    if (error) {
+      console.error("FOUND database error:", error);
+    } else {
+      console.log("FOUND businesses loaded:", data);
+    }
+  });
     // BUSINESS AND PRODUCT INFORMATION
     // Replace the sample product names and prices when the business confirms them.
 
