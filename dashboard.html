@@ -189,7 +189,21 @@ const foundSupabase = window.supabase.createClient(
   FOUND_SUPABASE_URL,
   FOUND_SUPABASE_KEY
 );
+async function updateOrderStatus(orderId, businessId, newStatus) {
+  const { error } = await foundSupabase
+    .from("orders")
+    .update({ status: newStatus })
+    .eq("id", orderId)
+    .eq("business_id", businessId);
 
+  if (error) {
+    console.error("FOUND status update error:", error);
+    alert("Could not update this order. Please try again.");
+    return;
+  }
+
+  await loadOrders(businessId);
+}
 async function loadOrders(businessId) {
   const ordersList = document.getElementById("ordersList");
 
@@ -245,6 +259,37 @@ async function loadOrders(businessId) {
       "Subtotal: KES " + Number(order.subtotal).toLocaleString();
 
     card.append(heading, details, status, total);
+
+const actions = document.createElement("div");
+actions.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;";
+
+function addAction(label, nextStatus) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.style.cssText =
+    "padding:10px 14px;border:0;border-radius:8px;background:#FFE58F;color:#493629;font-family:inherit;cursor:pointer;";
+
+  button.addEventListener("click", () => {
+    updateOrderStatus(order.id, businessId, nextStatus);
+  });
+
+  actions.appendChild(button);
+}
+
+if (order.status === "new") {
+  addAction("Accept order", "accepted");
+  addAction("Cancel order", "cancelled");
+} else if (order.status === "accepted") {
+  addAction("Start preparing", "preparing");
+  addAction("Cancel order", "cancelled");
+} else if (order.status === "preparing") {
+  addAction("Mark as ready", "ready");
+  addAction("Cancel order", "cancelled");
+} else if (order.status === "ready") {
+  addAction("Complete order", "completed");
+}
+
+card.appendChild(actions);
     ordersList.appendChild(card);
   });
 }
