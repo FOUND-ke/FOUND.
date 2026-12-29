@@ -197,7 +197,7 @@ async function loadOrders(businessId) {
 
   const { data: orders, error } = await foundSupabase
     .from("orders")
-    .select("id, order_number, customer_name, customer_phone, delivery_address, status, subtotal, delivery_fee, delivery_method, delivery_status, created_at, order_items(product_name, quantity, unit_price)")
+    .select("id, order_number, customer_name, customer_phone, delivery_address, status, subtotal, delivery_fee, delivery_method, delivery_status, created_at")
     .eq("business_id", businessId)
     .order("created_at", { ascending: false });
     console.log("FOUND order items:, orders");
@@ -207,6 +207,24 @@ async function loadOrders(businessId) {
     ordersList.textContent = "Could not load orders. Please try again.";
     return;
   }
+  const orderIds = orders.map(order => order.id);
+
+if (orderIds.length > 0) {
+  const { data: items, error: itemsError } = await foundSupabase
+    .from("order_items")
+    .select("order_id, product_name, quantity, unit_price")
+    .in("order_id", orderIds);
+
+  if (itemsError) {
+    console.error("FOUND order items error:", itemsError);
+  } else {
+    orders.forEach(order => {
+      order.order_items = items.filter(
+        item => item.order_id === order.id
+      );
+    });
+  }
+}
 
   document.getElementById("newOrders").textContent =
     orders.filter(order => order.status === "new").length;
