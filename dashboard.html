@@ -189,6 +189,66 @@ const foundSupabase = window.supabase.createClient(
   FOUND_SUPABASE_URL,
   FOUND_SUPABASE_KEY
 );
+
+async function loadOrders(businessId) {
+  const ordersList = document.getElementById("ordersList");
+
+  ordersList.textContent = "Loading orders...";
+
+  const { data: orders, error } = await foundSupabase
+    .from("orders")
+    .select("id, order_number, customer_name, customer_phone, delivery_address, status, subtotal, delivery_fee, created_at")
+    .eq("business_id", businessId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("FOUND orders error:", error);
+    ordersList.textContent = "Could not load orders. Please try again.";
+    return;
+  }
+
+  document.getElementById("newOrders").textContent =
+    orders.filter(order => order.status === "new").length;
+
+  document.getElementById("activeOrders").textContent =
+    orders.filter(order =>
+      ["accepted", "preparing", "ready"].includes(order.status)
+    ).length;
+
+  document.getElementById("completedOrders").textContent =
+    orders.filter(order => order.status === "completed").length;
+
+  if (orders.length === 0) {
+    ordersList.textContent = "No orders yet. New customer orders will appear here.";
+    return;
+  }
+
+  ordersList.replaceChildren();
+
+  orders.forEach(order => {
+    const card = document.createElement("div");
+    card.style.cssText =
+      "padding:18px 0;border-bottom:1px solid #EEE5D5;text-align:left;";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Order #" + order.order_number;
+
+    const details = document.createElement("p");
+    details.textContent =
+      order.customer_name + " · " + order.customer_phone;
+
+    const status = document.createElement("p");
+    status.textContent = "Status: " + order.status;
+
+    const total = document.createElement("p");
+    total.textContent =
+      "Subtotal: KES " + Number(order.subtotal).toLocaleString();
+
+    card.append(heading, details, status, total);
+    ordersList.appendChild(card);
+  });
+}
+
 async function checkBusinessAccess() {
   const { data: { user }, error } =
     await foundSupabase.auth.getUser();
@@ -214,14 +274,16 @@ async function checkBusinessAccess() {
 
   const { data: business } = await foundSupabase
     .from("businesses")
-    .select("name")
+    .select("id, name")
     .eq("id", membership.business_id)
     .single();
 
   if (business) {
-    document.querySelector(".welcome h1").textContent =
-      "Welcome, " + business.name + "!";
-  }
+  document.querySelector(".welcome h1").textContent =
+    "Welcome, " + business.name + "!";
+
+  await loadOrders(business.id);
+}
 }
 
 checkBusinessAccess();
