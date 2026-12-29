@@ -1066,7 +1066,23 @@ const { data, error } = await foundSupabase.functions.invoke("create-order", {
 
 if (error) {
   console.error("FOUND order error:", error);
-  confirmation.textContent = "We couldn't submit your order. Please try again.";
+
+  let errorDetails = error.message;
+
+  if (error.context && typeof error.context.json === "function") {
+    const responseBody = await error.context.json().catch(() => null);
+
+    if (responseBody) {
+      errorDetails =
+        responseBody.error ||
+        responseBody.message ||
+        JSON.stringify(responseBody);
+    }
+  }
+
+  console.error("FOUND order details:", errorDetails);
+
+  confirmation.textContent = "Order error: " + errorDetails;
   return;
 }
 
