@@ -189,21 +189,7 @@ const foundSupabase = window.supabase.createClient(
   FOUND_SUPABASE_URL,
   FOUND_SUPABASE_KEY
 );
-async function updateOrderStatus(orderId, businessId, newStatus) {
-  const { error } = await foundSupabase
-    .from("orders")
-    .update({ status: newStatus })
-    .eq("id", orderId)
-    .eq("business_id", businessId);
 
-  if (error) {
-    console.error("FOUND status update error:", error);
-    alert("Could not update this order. Please try again.");
-    return;
-  }
-
-  await loadOrders(businessId);
-}
 async function loadOrders(businessId) {
   const ordersList = document.getElementById("ordersList");
 
@@ -211,7 +197,7 @@ async function loadOrders(businessId) {
 
   const { data: orders, error } = await foundSupabase
     .from("orders")
-    .select("id, order_number, customer_name, customer_phone, delivery_address, status, subtotal, delivery_fee, created_at")
+    .select("id, order_number, customer_name, customer_phone, delivery_address, status, subtotal, delivery_fee, delivery_method, delivery_status, created_at, order_items(product_name, quantity, unit_price)")
     .eq("business_id", businessId)
     .order("created_at", { ascending: false });
 
@@ -259,6 +245,18 @@ async function loadOrders(businessId) {
       "Subtotal: KES " + Number(order.subtotal).toLocaleString();
 
     card.append(heading, details, status, total);
+    const productsHeading = document.createElement("p");
+productsHeading.textContent = "Items ordered:";
+card.appendChild(productsHeading);
+
+(order.order_items || []).forEach(item => {
+  const itemLine = document.createElement("p");
+  itemLine.textContent =
+    item.product_name + " × " + item.quantity +
+    " — KES " + Number(item.unit_price).toLocaleString();
+
+  card.appendChild(itemLine);
+});
 
 const actions = document.createElement("div");
 actions.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;";
@@ -319,7 +317,7 @@ async function checkBusinessAccess() {
 
   const { data: business } = await foundSupabase
     .from("businesses")
-    .select("id, name")
+    .select("id,name")
     .eq("id", membership.business_id)
     .single();
 
