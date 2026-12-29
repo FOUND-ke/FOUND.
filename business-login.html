@@ -111,7 +111,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    const FOUND_SUPABASE_URL = "https://uviiadaeotjbkvrdhsqf.supabase.co/rest/v1/";
+    const FOUND_SUPABASE_URL = "https://uviiadaeotjbkvrdhsqf.supabase.co";
     const FOUND_SUPABASE_KEY = "sb_publishable_8kCGj2xy39WIBaQkpkWnqg_CPaD8nvH";
 
     const foundSupabase = window.supabase.createClient(
@@ -139,6 +139,7 @@
       });
 
       if (error) {
+        console.error('FOUND sign-in error:', error);
         message.textContent = "Sign-in failed. Check your email and password.";
         button.disabled = false;
         button.textContent = "Sign in";
