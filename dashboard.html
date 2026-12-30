@@ -322,7 +322,8 @@ card.appendChild(productsHeading);
 });
 
 const actions = document.createElement("div");
-actions.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;";
+actions.style.cssText =
+  "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;";
 
 function addAction(label, nextStatus) {
   const button = document.createElement("button");
@@ -338,14 +339,85 @@ function addAction(label, nextStatus) {
 }
 
 if (order.status === "new") {
-  addAction("Accept order", "accepted");
+
+  if (order.delivery_method === "pickup") {
+    addAction("Accept order", "accepted");
+
+  } else if (order.delivery_fee_status === "awaiting_customer") {
+    const message = document.createElement("p");
+    message.textContent = "Waiting for customer to approve delivery fee.";
+    actions.appendChild(message);
+
+  } else if (order.delivery_fee_status === "approved") {
+    addAction("Accept order", "accepted");
+
+  } else {
+    const feeInput = document.createElement("input");
+    feeInput.type = "number";
+    feeInput.min = "0";
+    feeInput.step = "1";
+    feeInput.placeholder = "Delivery fee (KSh)";
+    feeInput.style.cssText =
+      "padding:10px;border:1px solid #DDD;border-radius:8px;width:160px;";
+
+    actions.appendChild(feeInput);
+
+    const sendButton = document.createElement("button");
+    sendButton.textContent = "Send fee for approval";
+    sendButton.style.cssText =
+      "padding:10px 14px;border:0;border-radius:8px;background:#FFE58F;color:#493629;cursor:pointer;";
+
+    sendButton.addEventListener("click", async () => {
+      const fee = Number(feeInput.value);
+
+      if (
+        feeInput.value.trim() === "" ||
+        !Number.isFinite(fee) ||
+        fee < 0
+      ) {
+        alert("Please enter a valid delivery fee.");
+        return;
+      }
+
+      sendButton.disabled = true;
+      sendButton.textContent = "Sending...";
+
+      const { data: updatedOrder, error } = await foundSupabase
+        .from("orders")
+        .update({
+          delivery_fee: fee,
+          delivery_fee_status: "awaiting_customer"
+        })
+        .eq("id", order.id)
+        .eq("business_id", businessId)
+        .eq("status", "new")
+        .select("id")
+        .maybeSingle();
+
+      if (error || !updatedOrder) {
+        console.error("Delivery fee error:", error);
+        alert("Could not send the delivery fee. Please try again.");
+        sendButton.disabled = false;
+        sendButton.textContent = "Send fee for approval";
+        return;
+      }
+
+      await loadOrders(businessId);
+    });
+
+    actions.appendChild(sendButton);
+  }
+
   addAction("Cancel order", "cancelled");
+
 } else if (order.status === "accepted") {
   addAction("Start preparing", "preparing");
   addAction("Cancel order", "cancelled");
+
 } else if (order.status === "preparing") {
   addAction("Mark as ready", "ready");
   addAction("Cancel order", "cancelled");
+
 } else if (order.status === "ready") {
   addAction("Complete order", "completed");
 }
