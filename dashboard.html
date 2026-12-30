@@ -380,7 +380,7 @@ async function checkBusinessAccess() {
 
   const { data: business } = await foundSupabase
     .from("businesses")
-    .select("id,name")
+    .select("id,name, pickup_address, pickup_instructions")
     .eq("id", membership.business_id)
     .single();
 
