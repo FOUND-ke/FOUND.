@@ -154,7 +154,29 @@
       <h1>Welcome to your dashboard 👋</h1>
       <p>Manage your shop and keep track of your customer orders.</p>
     </section>
+<section class="orders-section">
+  <h2>Pickup location</h2>
+  <p>Manage where couriers collect your orders.</p>
 
+  <label for="pickupAddress">Pickup address</label>
+  <input
+    type="text"
+    id="pickupAddress"
+    placeholder="Enter your business pickup address"
+  >
+
+  <label for="pickupInstructions">Courier instructions</label>
+  <textarea
+    id="pickupInstructions"
+    placeholder="Add directions or collection instructions"
+  ></textarea>
+
+  <button id="savePickupLocation">
+    Save pickup location
+  </button>
+
+  <p id="pickupMessage"></p>
+</section>
     <section class="stats">
       <div class="stat-card">
         <p>New orders</p>
@@ -332,7 +354,7 @@ async function checkBusinessAccess() {
   const { data: membership, error: membershipError } =
     await foundSupabase
       .from("business_members")
-      .select("business_id")
+      .select(".selectid, name, pickup_address, pickup_instructions")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -352,6 +374,12 @@ async function checkBusinessAccess() {
   document.querySelector(".welcome h1").textContent =
     "Welcome, " + business.name + "!";
 
+  document.getElementById("pickupAddress").value =
+    business.pickup_address || "";
+
+  document.getElementById("pickupInstructions").value =
+    business.pickup_instructions || "";
+
   await loadOrders(business.id);
 }
 }
@@ -369,6 +397,54 @@ logoutBtn.addEventListener("click", async () => {
 
   window.location.href = "index.html";
 });
+document
+  .getElementById("savePickupLocation")
+  .addEventListener("click", async () => {
+    const address =
+      document.getElementById("pickupAddress").value.trim();
+
+    const instructions =
+      document.getElementById("pickupInstructions").value.trim();
+
+    const message =
+      document.getElementById("pickupMessage");
+
+    const { data: { user } } =
+      await foundSupabase.auth.getUser();
+
+    if (!user) {
+      message.textContent = "Please sign in again.";
+      return;
+    }
+
+    const { data: membership, error: membershipError } =
+      await foundSupabase
+        .from("business_members")
+        .select("business_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+    if (membershipError || !membership) {
+      message.textContent = "Business access could not be verified.";
+      return;
+    }
+
+    const { error } = await foundSupabase
+      .from("businesses")
+      .update({
+        pickup_address: address,
+        pickup_instructions: instructions
+      })
+      .eq("id", membership.business_id);
+
+    if (error) {
+      console.error("Pickup location save error:", error);
+      message.textContent = "Could not save. Please try again.";
+      return;
+    }
+
+    message.textContent = "Pickup details saved successfully!";
+  });
 </script>
 </body>
 </html>
