@@ -211,7 +211,21 @@ const foundSupabase = window.supabase.createClient(
   FOUND_SUPABASE_URL,
   FOUND_SUPABASE_KEY
 );
+async function updateOrderStatus(orderId, businessId, newStatus) {
+  const { error } = await foundSupabase
+    .from("orders")
+    .update({ status: newStatus })
+    .eq("id", orderId)
+    .eq("business_id", businessId);
 
+  if (error) {
+    console.error("FOUND status update error:", error);
+    alert("Could not update this order. Please try again.");
+    return;
+  }
+
+  await loadOrders(businessId);
+}
 async function loadOrders(businessId) {
   const ordersList = document.getElementById("ordersList");
 
@@ -397,54 +411,7 @@ logoutBtn.addEventListener("click", async () => {
 
   window.location.href = "index.html";
 });
-document
-  .getElementById("savePickupLocation")
-  .addEventListener("click", async () => {
-    const address =
-      document.getElementById("pickupAddress").value.trim();
 
-    const instructions =
-      document.getElementById("pickupInstructions").value.trim();
-
-    const message =
-      document.getElementById("pickupMessage");
-
-    const { data: { user } } =
-      await foundSupabase.auth.getUser();
-
-    if (!user) {
-      message.textContent = "Please sign in again.";
-      return;
-    }
-
-    const { data: membership, error: membershipError } =
-      await foundSupabase
-        .from("business_members")
-        .select("business_id")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-    if (membershipError || !membership) {
-      message.textContent = "Business access could not be verified.";
-      return;
-    }
-
-    const { error } = await foundSupabase
-      .from("businesses")
-      .update({
-        pickup_address: address,
-        pickup_instructions: instructions
-      })
-      .eq("id", membership.business_id);
-
-    if (error) {
-      console.error("Pickup location save error:", error);
-      message.textContent = "Could not save. Please try again.";
-      return;
-    }
-
-    message.textContent = "Pickup details saved successfully!";
-  });
 </script>
 </body>
 </html>
